@@ -29,13 +29,25 @@ export async function GET(req) {
       .eq('id', '12345678')
       .single()
 
+    // QR CCCD: CCCD|CMND|HỌ TÊN|DDMMYYYY sinh|Giới tính|Địa chỉ|DDMMYYYY cấp
     let ngaycap = '', thangcap = '', namcap = '', qrNoithtru = ''
+    let qrForm = null
     if (qrRow?.value) {
       const qr = qrRow.value.trim().replace(/\|$/, '').split('|')
       ngaycap  = (qr[6] || '').slice(0, 2)
       thangcap = (qr[6] || '').slice(2, 4)
       namcap   = (qr[6] || '').slice(4, 8)
       qrNoithtru = qr[5] || ''
+      // Chỉ dùng nhân thân từ QR khi QR đúng là của CCCD đang tra.
+      if ((qr[0] || '').trim() === cccd.trim()) {
+        qrForm = {
+          hoten:     (qr[2] || '').toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
+          ngaysinh:  (qr[3] || '').slice(0, 2),
+          thangsinh: (qr[3] || '').slice(2, 4),
+          namsinh:   (qr[3] || '').slice(4, 8),
+          gioitinh:  qr[4] || '',
+        }
+      }
     }
 
     // Tìm trong population
@@ -82,7 +94,8 @@ export async function GET(req) {
       form: {
         cccd,
         hoten: '', ngaysinh: '', thangsinh: '', namsinh: '',
-        gioitinh: '', noithtru: qrNoithtru,
+        gioitinh: '', noithtru: qrForm ? qrNoithtru : '',
+        ...qrForm,
         tencha: '', tenme: '', dantoc: '', tongiao: '',
         ngaycap, thangcap, namcap,
       }

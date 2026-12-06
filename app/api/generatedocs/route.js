@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
 import PizZip from 'pizzip'
 import Docxtemplater from 'docxtemplater'
 import JSZip from 'jszip'
@@ -113,52 +112,21 @@ export async function POST(req) {
       nghiavudansu,
     } = body
 
-    const supabase = createClient(
-      process.env.SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_ROLE_KEY,
-    )
-
-    if (!cccd) {
+    if (!cccd?.trim()) {
       return NextResponse.json({ error: 'Thiếu số CCCD' }, { status: 400 })
     }
 
-    const { data, error } = await supabase
-      .from('population')
-      .select('*')
-      .eq('CCCD', cccd)
-      .single()
-
-    if (error) {
-      console.error('Supabase error:', JSON.stringify(error))
-      return NextResponse.json({ error: `Lỗi Supabase: ${error.message}` }, { status: 404 })
-    }
-    if (!data) {
-      return NextResponse.json({ error: `Không tìm thấy CCCD: ${cccd}` }, { status: 404 })
+    // Lấy thông tin nhân thân từ form, KHÔNG tra lại bảng population.
+    // Form đã được /api/lookup điền sẵn (từ CSDL, hoặc từ QR nếu người ngoài
+    // địa bàn) và người dùng có thể sửa/điền thêm — tra lại DB bằng .single()
+    // vừa bỏ mất phần sửa tay, vừa lỗi "JSON object requested, multiple (or no)
+    // rows returned" với người không có trong CSDL.
+    const HOTEN = (body.hoten || '').trim()
+    if (!HOTEN) {
+      return NextResponse.json({ error: 'Chưa có Họ tên — vui lòng điền trước khi tạo hồ sơ' }, { status: 400 })
     }
 
-    const HOTEN = (data.HOTEN || '')
-      .toLowerCase()
-      .split(' ')
-      .map(w => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(' ')
-
-    // Parse NAMSINH định dạng DD/MM/YYYY
-    const parts = (data.NAMSINH || '').split('/')
-    const NGAYSINH  = parts[0] || ''
-    const THANGSINH = parts[1] || ''
-    const NAMSINH   = parts[2] || ''
-
-    const NOITHTRU = (() => {
-      const raw = (data.NOITHTRU || '').toLowerCase()
-        .replace('hàng gòn', 'Hàng Gòn')
-        .replace('tân phong', 'Tân Phong')
-        .replace('nông doanh', 'Nông Doanh')
-        .replace('xuân tân', 'Xuân Tân')
-        .replace('cẩm tân', 'Cẩm Tân')
-        .replace('kp', 'KP')
-      return raw + ', phường Hàng Gòn, thành phố Đồng Nai'
-    })()
-
+    const NOITHTRU = (body.noithtru || '').trim()
     const NOIOHIENTAI = noioSameAsThuongtru
       ? NOITHTRU
       : (noiohientai || '')
@@ -166,17 +134,17 @@ export async function POST(req) {
     const dataDict = {
       HOTEN,
       TENKHAC:    tenkhac    || '',
-      NGAYSINH,
-      THANGSINH,
-      NAMSINH,
-      GIOITINH:   data.GIOITINH ? 'Nam' : 'Nữ',
-      CCCD:       data.CCCD  || '',
+      NGAYSINH:   body.ngaysinh  || '',
+      THANGSINH:  body.thangsinh || '',
+      NAMSINH:    body.namsinh   || '',
+      GIOITINH:   body.gioitinh  || '',
+      CCCD:       cccd.trim(),
       NOITHTRU,
       NOIOHIENTAI,
-      TENCHA:     data.TENCHA  || '',
-      TENME:      data.TENME   || '',
-      DANTOC:     (data.DANTOC  || '').toLowerCase().replace(/^\w/, c => c.toUpperCase()),
-      TONGIAO:    (data.TONGIAO || '').toLowerCase().replace(/^\w/, c => c.toUpperCase()),
+      TENCHA:     body.tencha  || '',
+      TENME:      body.tenme   || '',
+      DANTOC:     body.dantoc  || '',
+      TONGIAO:    body.tongiao || '',
       NOISINH:    noisinh    || '',
       TRINHDO:    tdhv       || '',
       NGHENGHIEP: nghenghiep || '',
